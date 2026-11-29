@@ -1644,4 +1644,32 @@ const rowsBefore49=clubRows34;clubRows34=function(items){const root=document.cre
 const clubBefore49=clubPage18;clubPage18=function(){const html=clubBefore49(),t=db.teams.find(t=>t.id===clubId18);if(!t||clubSection18!=='dados')return html;const root=document.createElement('div');root.innerHTML=html;for(const input of root.querySelectorAll('input[type=file]')){if((input.getAttribute('onchange')||'').includes('uploadCrest15')){const label=input.closest('label');if(label)label.remove();else input.remove()}}for(const b of root.querySelectorAll('button')){if((b.getAttribute('onclick')||'').includes('removeCrest15'))b.remove()}const panel=[...root.querySelectorAll('.panel')].find(p=>p.querySelector('h2')?.textContent.includes('Informações do clube'));if(panel)panel.insertAdjacentHTML('beforeend',crestEditor49(t));else root.insertAdjacentHTML('beforeend',`<div class="panel">${crestEditor49(t)}</div>`);return root.innerHTML};
 document.querySelector('header .version').textContent='v4.9';render();
 
+
+/* 5.0: suspensão por jogos do clube, com origem explícita. */
+function suspensionCalc50(p,cid,mid){
+ const d=suspensionRecord35(p,cid), games=teamSchedule38(p,cid), totals=discTotals30(p,cid);
+ let r=d.suspension35;
+ const red=totals.red-statInt14(d.redCleared), yellow=totals.yellow-statInt14(d.yellowCleared);
+ if(!r&&(red>0||yellow>=3||d.manualBlock)){
+  const source=[...games].reverse().find(m=>(m.events||[]).some(e=>e.playerId===p.id&&e.type===(red>0?'red':'yellow')));
+  r=d.suspension35={total:1,reason:red>0?'Cartão vermelho':yellow>=3?'3 cartões amarelos':'Bloqueio manual',teamId:p.teamId,source50:source?.id||'',finishedAtStart:source?[]:finishedTeamGames35(p,cid)};save();
+ }
+ if(!r)return {blocked:false,remaining:0,total:0};
+ let start=0;const source=games.findIndex(m=>m.id===r.source50), explicit=games.findIndex(m=>m.id===r.startMatchId38);
+ if(explicit>=0)start=explicit;else if(source>=0)start=source+1;else if(r.round50){start=games.findIndex(m=>Number(m.round)>r.round50);if(start<0)start=games.length;}
+ else {const old=new Set(r.finishedAtStart||[]);start=games.findIndex(m=>!old.has(m.id));if(start<0)start=games.length;}
+ const target=mid?games.findIndex(m=>m.id===mid):-1;
+ const total=statInt14(r.total)||1;
+ const served=games.slice(start,target>=0?Math.max(start,target):undefined).filter(m=>m.status==='finished').length;
+ const remaining=Math.max(0,total-served);
+ if(!mid&&remaining===0){d.redCleared=totals.red;d.yellowCleared=totals.yellow;d.manualBlock=false;d.suspension35=null;save();}
+ return {blocked:remaining>0&&(target<0||target>=start),pending:remaining>0&&target>=0&&target<start,remaining,total,served,reason:r.reason};
+}
+suspensionStatus35=function(p,cid){return suspensionCalc50(p,cid)};
+suspensionView38=function(p,cid,mid){return suspensionCalc50(p,cid,mid)};
+function setRound50(ev,pid,cid){ev.preventDefault();const p=db.players.find(p=>p.id===pid);if(!p)return;const f=new FormData(ev.target),round=Number(f.get('exp')),ret=Number(f.get('ret'));if(!Number.isInteger(round)||!Number.isInteger(ret)||round<1||ret<=round+1)return alert('A rodada de retorno deve ser posterior à rodada de suspensão.');const d=suspensionRecord35(p,cid);d.manualBlock=true;d.suspension35={total:ret-round-1,round50:round,reason:'Suspensão por rodada',teamId:p.teamId,finishedAtStart:[]};save();render();}
+const editorBefore50=suspensionEditor38;
+suspensionEditor38=function(p,cid){return editorBefore50(p,cid)+`<details class="panel"><summary>Definir expulsão e retorno por rodada</summary><form onsubmit="setRound50(event,'${p.id}','${cid}')"><label>Rodada da expulsão<input type="number" name="exp" min="1" required></label><label>Rodada prevista de retorno<input type="number" name="ret" min="3" required></label><small>Ex.: expulsão 1, retorno 3 = um jogo do clube de suspensão. Apenas jogos encerrados desta competição descontam.</small><button class="primary">Salvar suspensão por rodada</button></form></details>`};
+document.querySelector('header .version').textContent='v5.0';render();
+
 </script></body></html>
