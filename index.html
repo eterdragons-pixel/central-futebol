@@ -1734,41 +1734,41 @@ function simulate55(p,m){
   [20,4,2,1,0,0,1]
  ][k];
 
- const q=Math.max(0,Math.min(10,Number(m.playerRatings[p.id])||0));
+ const rawRating=m.playerRatings?.[p.id];
+ const q=Math.max(0,Math.min(10,Number(String(rawRating??0).replace(',','.'))||0));
  const isLow=q<6,isHigh=q>7;
 
- /* Nota abaixo de 6.0 penaliza ações positivas e aumenta erros; 6.0 a 7.0 é neutra; acima de 7.0 melhora progressivamente. */
- const posFactor=isLow?(0.30+(q/6)*0.45):isHigh?(1.15+((q-7)/3)*0.65):(0.95+((q-6)*0.10));
- const negFactor=isLow?(1.95-(q/6)*0.65):isHigh?(0.85-((q-7)/3)*0.45):(1.05-((q-6)*0.10));
+ const posFactor=isLow?(0.22+(q/6)*0.40):isHigh?(1.22+((q-7)/3)*0.78):(0.92+((q-6)*0.16));
+ const negFactor=isLow?(2.20-(q/6)*0.75):isHigh?(0.75-((q-7)/3)*0.45):(1.08-((q-6)*0.16));
  const passAccRate=isLow
-  ?(0.36+(q/6)*0.24+(Math.random()*0.06))
+  ?(0.30+(q/6)*0.22+(Math.random()*0.05))
   :isHigh
-   ?(0.80+((q-7)/3)*0.14+(Math.random()*0.04))
-   :(0.68+((q-6)*0.08)+(Math.random()*0.05));
+   ?(0.82+((q-7)/3)*0.14+(Math.random()*0.04))
+   :(0.66+((q-6)*0.10)+(Math.random()*0.05));
  const shotAccRate=isLow
-  ?(0.12+(q/6)*0.13)
+  ?(0.10+(q/6)*0.12)
   :isHigh
-   ?(0.42+((q-7)/3)*0.28)
-   :(0.28+((q-6)*0.07));
+   ?(0.45+((q-7)/3)*0.30)
+   :(0.26+((q-6)*0.08));
 
- const r=(v)=>Math.max(0,Math.round(v*(0.9+Math.random()*0.2)));
+ const r=(v)=>Math.max(0,Math.round(v*(0.92+Math.random()*0.16)));
  const events=m.events||[];
  const goals=events.filter(e=>e.type==='goal'&&e.playerId===p.id).length;
  const assists=events.filter(e=>e.type==='goal'&&e.secondaryId===p.id).length;
 
- const passes=Math.max(assists,r(base[0]*(isLow?0.72:isHigh?1.18:1.0)));
- const accurate=Math.max(assists,Math.min(passes,Math.round(passes*Math.min(0.97,passAccRate))));
+ const passes=Math.max(assists,r(base[0]*(isLow?0.65:isHigh?1.22:1.0)));
+ const accurate=Math.max(assists,Math.min(passes,Math.round(passes*Math.min(0.98,passAccRate))));
  const shots=Math.max(goals,r(base[1]*posFactor));
  const target=Math.max(goals,Math.min(shots,Math.round(shots*shotAccRate)));
  const dribbles=r(base[2]*posFactor);
  const loss=r((k===0?2:8)*negFactor);
- const key=Math.min(accurate,Math.max(assists,isLow?Math.min(assists,r(0.4)):r((k===4||k===5?3:1.3)*posFactor)));
+ const key=Math.min(accurate,Math.max(assists,isLow?Math.min(assists,r(0.25)):r((k===4||k===5?3.2:1.4)*posFactor)));
  const longPasses=Math.min(accurate,r((k===0||k===1||k===3?9:3)*posFactor));
 
  return {
   teamId:p.teamId,
   minutes:90,
-  touch:passes+shots+dribbles+loss+r(8*(isLow?0.75:isHigh?1.2:1.0)),
+  touch:passes+shots+dribbles+loss+r(8*(isLow?0.7:isHigh?1.25:1.0)),
   passes,
   accurate,
   key,
@@ -1786,10 +1786,10 @@ function simulate55(p,m){
   saves:k===0?r(4*posFactor):0,
   crosses:r(base[6]*posFactor),
   aerial:r((k===1||k===6?4:1.5)*posFactor),
-  chances:isLow?0:Math.min(key,r(key*(isHigh?0.65:0.35)))
+  chances:isLow?0:Math.min(key,r(key*(isHigh?0.70:0.35)))
  };
 }
-function generate55(mid,reset=false){const m=db.matches.find(x=>x.id===mid);if(!m)return;const ps=ratingPlayers16(m).filter(p=>hasRating53(m,p.id));if(!ps.length)return alert('Salve as notas primeiro.');if(reset&&!confirm('Substituir as estatísticas simuladas desta partida?'))return;m.sim55=reset?{}:(m.sim55||{});for(const p of ps)if(!m.sim55[p.id])m.sim55[p.id]=simulate55(p,m);save();render();}
+function generate55(mid,reset=false){const m=db.matches.find(x=>x.id===mid);if(!m)return;const ps=ratingPlayers16(m).filter(p=>hasRating53(m,p.id));if(!ps.length)return alert('Salve as notas primeiro.');if(reset&&!confirm('Substituir as estatísticas simuladas desta partida?'))return;m.sim55=reset?{}:(m.sim55||{});for(const p of ps){if(reset||!m.sim55[p.id])m.sim55[p.id]=simulate55(p,m);}save();render();}
 function editSim55(ev,mid,pid){ev.preventDefault();const m=db.matches.find(x=>x.id===mid),s=m?.sim55?.[pid];if(!s||!hasRating53(m,pid))return;const f=new FormData(ev.target),n={...s};for(const k of Object.keys(simFields55)){const v=Number(f.get(k));if(!Number.isInteger(v)||v<0)return alert('Use números inteiros não negativos.');n[k]=v;}const goals=(m.events||[]).filter(e=>e.type==='goal'&&e.playerId===pid).length,assists=(m.events||[]).filter(e=>e.type==='goal'&&e.secondaryId===pid).length;if(n.accurate>n.passes||n.target>n.shots||n.target<goals||n.key<assists||n.key>n.accurate||n.long>n.passes||n.touch<n.passes||n.chances>n.key)return alert('Confira os totais de passes, chutes, gols e assistências.');m.sim55[pid]=n;save();render();}
 function simPanel55(m){const ps=ratingPlayers16(m).filter(p=>hasRating53(m,p.id));return `<div class="panel"><h2>✨ Estatísticas individuais simuladas</h2><p class="muted">90 minutos por atleta com nota. Dados simulados, não alteram os eventos da súmula.</p><div class="actions"><button onclick="generate55('${esc(m.id)}')">Gerar estatísticas faltantes</button><button onclick="generate55('${esc(m.id)}',true)">Gerar novamente</button></div>${[m.homeId,m.awayId].map(t=>`<h3>${esc(name('teams',t))}</h3>${ps.filter(p=>(m.sim55?.[p.id]?.teamId||p.teamId)===t).map(p=>{const s=m.sim55?.[p.id];return `<details class="panel"><summary>${esc(p.name)} · ${esc(p.position||'')} · Nota ${ratingFmt16(Number(m.playerRatings[p.id]))}</summary>${s?`<p>90 min · Precisão: ${s.passes?Math.round(s.accurate/s.passes*100):0}%</p><div class="grid">${Object.entries(simFields55).map(([k,l])=>`<div><small>${l}</small><br><strong>${s[k]}</strong></div>`).join('')}</div><details><summary>Editar números</summary><form onsubmit="editSim55(event,'${esc(m.id)}','${esc(p.id)}')"><div class="grid">${Object.entries(simFields55).map(([k,l])=>`<label>${l}<input type="number" min="0" step="1" required name="${k}" value="${s[k]}"></label>`).join('')}</div><button>Salvar</button></form></details>`:'<p class="muted">Ainda não gerado.</p>'}</details>`}).join('')}`).join('')}</div>`;}
 const reportBefore55=report;report=function(){const html=reportBefore55(),m=db.matches.find(x=>x.id===selectedMatch);if(!m)return html;const root=document.createElement('div');root.innerHTML=html;root.querySelector('[data-report-section44="stats"]')?.insertAdjacentHTML('afterbegin',simPanel55(m));return root.innerHTML;};
@@ -1803,6 +1803,6 @@ function countryKey56(t){return String(t.country||'').trim().normalize('NFD').re
 function countryGroups56(items){const groups=new Map();for(const t of items){const key=countryKey56(t);if(!groups.has(key))groups.set(key,{key,label:String(t.country||'').trim()||'Sem país',items:[]});groups.get(key).items.push(t)}return [...groups.values()].sort((a,b)=>!a.key?1:!b.key?-1:a.label.localeCompare(b.label,'pt-BR',{sensitivity:'base'}))}
 function chooseCountry56(i){const groups=countryGroups56(orderedClubs34());countrySelected56=i<0?null:groups[i]?.key??null;render()}
 teams=function(){const x=edit.teams||{},all=orderedClubs34(),groups=countryGroups56(all);if(countrySelected56!==null&&!groups.some(g=>g.key===countrySelected56))countrySelected56=null;const items=countrySelected56===null?all:all.filter(t=>countryKey56(t)===countrySelected56);return `<div class="panel"><h2>${x.id?'Editar':'Novo'} clube</h2><form onsubmit="formSubmit(event,'teams')">${field('Nome','name',x.name,'text','required')}${field('Cidade','city',x.city)}${field('País','country',x.country)}<button class="primary">Salvar clube</button></form></div><div class="panel"><div class="champ-head"><div><h2>🛡️ Clubes (${items.length})</h2><p class="muted">Organizados por país e em ordem alfabética.</p></div><button onclick="go('clubSearch34')">🔎 Pesquisar clubes</button></div><div class="country-tabs56" role="group" aria-label="Filtrar clubes por país"><button class="${countrySelected56===null?'primary':''}" aria-pressed="${countrySelected56===null}" onclick="chooseCountry56(-1)">Todos (${all.length})</button>${groups.map((g,i)=>`<button class="${countrySelected56===g.key?'primary':''}" aria-pressed="${countrySelected56===g.key}" onclick="chooseCountry56(${i})">${esc(g.label)} (${g.items.length})</button>`).join('')}</div>${clubRows34(items)}</div>`};
-document.querySelector('header .version').textContent='v5.6';render();
+document.querySelector('header .version').textContent='v5.7';render();
 
 </script></body></html>
