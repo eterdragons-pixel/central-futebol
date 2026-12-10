@@ -1,5 +1,5 @@
 <!doctype html><html lang="pt-BR"><head>
-<meta name="application-version" content="5.7"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10251e"><link rel="manifest" href="manifest.json"><title>Central de Futebol</title><style>
+<meta name="application-version" content="5.8"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10251e"><link rel="manifest" href="manifest.json"><title>Central de Futebol</title><style>
 :root{font-family:system-ui,Arial;background:#0b1714;color:#ecf7f1}*{box-sizing:border-box}body{margin:0}header{padding:20px;background:#142a22;border-bottom:1px solid #31513e}h1{margin:0;font-size:24px}small,.muted{color:#a7bdb2}nav{display:flex;overflow:auto;gap:7px;padding:12px;background:#0e2019;position:sticky;top:0;z-index:2}button,.btn{border:0;border-radius:9px;background:#284c39;color:white;padding:10px 13px;cursor:pointer;font:inherit}button.active,.primary{background:#65d68a;color:#092214;font-weight:700}button.danger{background:#743e3e}main{max-width:1100px;margin:auto;padding:15px}.panel{background:#15271f;border:1px solid #2d4938;border-radius:14px;padding:17px;margin:12px 0}h2{margin:0 0 12px}h3{margin:10px 0}input,select,textarea{background:#0c1c16;border:1px solid #45614f;border-radius:8px;padding:10px;color:white;font:inherit;width:100%;margin:5px 0 10px}label{display:block;font-size:13px;color:#c4d6cb}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.item{border-bottom:1px solid #35503e;padding:10px 0}.item:last-child{border:0}.pill{background:#2b4737;border-radius:20px;padding:3px 9px;font-size:12px}.score{font-size:32px;font-weight:800;text-align:center}.right{float:right}.hide{display:none}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:9px 5px;text-align:left;border-bottom:1px solid #34513f} .scroll{overflow:auto}.notice{background:#3b3923;padding:10px;border-radius:8px}a{color:#7de69f}textarea{min-height:85px}.lineup-player{display:block;padding:7px 0;border-bottom:1px solid #284537}.lineup-player input{width:auto;margin:0 9px 0 0} @media(max-width:600px){header{padding:14px}nav button{white-space:nowrap}main{padding:10px}}
 
 /* Central de Futebol 1.4 - interface mobile-first e estatísticas por competição */
@@ -1803,6 +1803,31 @@ function countryKey56(t){return String(t.country||'').trim().normalize('NFD').re
 function countryGroups56(items){const groups=new Map();for(const t of items){const key=countryKey56(t);if(!groups.has(key))groups.set(key,{key,label:String(t.country||'').trim()||'Sem país',items:[]});groups.get(key).items.push(t)}return [...groups.values()].sort((a,b)=>!a.key?1:!b.key?-1:a.label.localeCompare(b.label,'pt-BR',{sensitivity:'base'}))}
 function chooseCountry56(i){const groups=countryGroups56(orderedClubs34());countrySelected56=i<0?null:groups[i]?.key??null;render()}
 teams=function(){const x=edit.teams||{},all=orderedClubs34(),groups=countryGroups56(all);if(countrySelected56!==null&&!groups.some(g=>g.key===countrySelected56))countrySelected56=null;const items=countrySelected56===null?all:all.filter(t=>countryKey56(t)===countrySelected56);return `<div class="panel"><h2>${x.id?'Editar':'Novo'} clube</h2><form onsubmit="formSubmit(event,'teams')">${field('Nome','name',x.name,'text','required')}${field('Cidade','city',x.city)}${field('País','country',x.country)}<button class="primary">Salvar clube</button></form></div><div class="panel"><div class="champ-head"><div><h2>🛡️ Clubes (${items.length})</h2><p class="muted">Organizados por país e em ordem alfabética.</p></div><button onclick="go('clubSearch34')">🔎 Pesquisar clubes</button></div><div class="country-tabs56" role="group" aria-label="Filtrar clubes por país"><button class="${countrySelected56===null?'primary':''}" aria-pressed="${countrySelected56===null}" onclick="chooseCountry56(-1)">Todos (${all.length})</button>${groups.map((g,i)=>`<button class="${countrySelected56===g.key?'primary':''}" aria-pressed="${countrySelected56===g.key}" onclick="chooseCountry56(${i})">${esc(g.label)} (${g.items.length})</button>`).join('')}</div>${clubRows34(items)}</div>`};
-document.querySelector('header .version').textContent='v5.7';render();
+/* v5.8: asterisco na ficha de jogadores expulsos que estão disponíveis novamente. */
+function wasExpelledAndAvailable58(p){
+ const hadMatchRed=db.matches.some(m=>(m.events||[]).some(e=>e.playerId===p.id&&e.type==='red'));
+ const hadManualRed=Object.values(p.manualStats||{}).some(st=>statInt14(st?.red)>0);
+ if(!hadMatchRed&&!hadManualRed)return false;
+ for(const c of db.competitions){
+  const st=suspensionView38(p,c.id);
+  if(st.blocked||(st.pending&&st.remaining>0))return false;
+ }
+ return true;
+}
+function markReturnedExpelled58(){
+ if(tab!=='profile21')return;
+ const p=db.players.find(x=>x.id===profilePlayer21);
+ if(!p||!wasExpelledAndAvailable58(p))return;
+ const app=$('app');if(!app)return;
+ const h2=app.querySelector('.panel .club-card18 .info h2');
+ if(h2&&!h2.querySelector('.expelled-return58')){
+  h2.insertAdjacentHTML('beforeend',' <span class="expelled-return58" title="Já expulso anteriormente e disponível novamente" style="color:#ffd166;font-weight:900">*</span>');
+  h2.insertAdjacentHTML('afterend','<small class="muted" style="display:block;margin-top:4px">* Já expulso anteriormente e disponível novamente</small>');
+ }
+}
+const renderBefore58=render;
+render=function(){renderBefore58();markReturnedExpelled58();};
+document.querySelector('header .version').textContent='v5.8';
+render();
 
 </script></body></html>
